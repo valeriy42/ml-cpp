@@ -12,6 +12,8 @@
 #include <maths/time_series/CTrendComponent.h>
 
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 #include <core/CStatePersistInserter.h>
 #include <core/CStateRestoreTraverser.h>
 #include <core/Constants.h>
@@ -657,6 +659,21 @@ core_t::TTime CTrendComponent::observedInterval() const {
 
 double CTrendComponent::parameters() const {
     return static_cast<double>(TRegression::N);
+}
+
+void CTrendComponent::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CTrendComponent");
+    core::memory_debug::dynamicSize("m_TrendModels", m_TrendModels, mem);
+    core::memory_debug::dynamicSize("m_ProbabilityOfLevelChangeModel",
+                                    m_ProbabilityOfLevelChangeModel, mem);
+    core::memory_debug::dynamicSize("m_MagnitudeOfLevelChangeModel",
+                                    m_MagnitudeOfLevelChangeModel, mem);
+}
+
+std::size_t CTrendComponent::memoryUsage() const {
+    return core::memory::dynamicSize(m_TrendModels) +
+           core::memory::dynamicSize(m_ProbabilityOfLevelChangeModel) +
+           core::memory::dynamicSize(m_MagnitudeOfLevelChangeModel);
 }
 
 std::uint64_t CTrendComponent::checksum(std::uint64_t seed) const {

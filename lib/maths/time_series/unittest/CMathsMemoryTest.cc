@@ -25,6 +25,7 @@
 #include <maths/common/CXMeansOnline1d.h>
 
 #include <maths/time_series/CTimeSeriesDecomposition.h>
+#include <maths/time_series/CTimeSeriesTestForChange.h>
 
 #include <boost/test/unit_test.hpp>
 
@@ -155,6 +156,45 @@ BOOST_AUTO_TEST_CASE(testBjkstVec) {
         mem->setName("root", 0);
         core::memory_debug::dynamicSize("values", values, mem);
         BOOST_REQUIRE_EQUAL(core::memory::dynamicSize(values), mem->usage());
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testChangePoints) {
+    // The state held by a change point must be counted when it is stored
+    // by base class pointer, including the size of the derived class.
+    using TChangePointUPtr = std::unique_ptr<time_series::CChangePoint>;
+    using TFloatMeanAccumulatorVec = time_series::CChangePoint::TFloatMeanAccumulatorVec;
+
+    TFloatMeanAccumulatorVec values(500);
+    TFloatMeanAccumulatorVec residuals(300);
+    std::size_t valuesSize{values.capacity() * sizeof(values[0])};
+    std::size_t residualsSize{residuals.capacity() * sizeof(residuals[0])};
+
+    {
+        TChangePointUPtr levelShift{std::make_unique<time_series::CLevelShift>(
+            1000, 5.0, 0, 600, values, std::vector<std::size_t>(40, 0),
+            std::vector<double>(40, 0.0), residuals, 1e-3)};
+        std::size_t memory{core::memory::dynamicSize(levelShift)};
+        LOG_DEBUG(<< "level shift memory = " << memory);
+        BOOST_TEST_REQUIRE(memory >= sizeof(time_series::CLevelShift) + valuesSize +
+                                         residualsSize + 40 * sizeof(std::size_t) +
+                                         40 * sizeof(double));
+
+        core::CMemoryUsage mem;
+        core::memory_debug::dynamicSize("levelShift", levelShift, mem.addChild());
+        BOOST_REQUIRE_EQUAL(memory, mem.usage());
+    }
+    {
+        TChangePointUPtr scale{std::make_unique<time_series::CScale>(
+            1000, 2.0, 1.0, 1.0, residuals, 1e-3)};
+        std::size_t memory{core::memory::dynamicSize(scale)};
+        BOOST_TEST_REQUIRE(memory >= sizeof(time_series::CScale) + residualsSize);
+    }
+    {
+        TChangePointUPtr timeShift{std::make_unique<time_series::CTimeShift>(
+            1000, 3600, residuals, 1e-3, 1.0)};
+        std::size_t memory{core::memory::dynamicSize(timeShift)};
+        BOOST_TEST_REQUIRE(memory >= sizeof(time_series::CTimeShift) + residualsSize);
     }
 }
 

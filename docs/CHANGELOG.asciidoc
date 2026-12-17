@@ -33,6 +33,8 @@
 === Bug Fixes
 
 * Report RSS in bytes instead of pages. (See {ml-pull}[#2917].)
+* Count the time series trend and change point state in the anomaly detection model memory. After upgrade,
+  jobs can report higher model memory and reach the memory limit sooner. (See {ml-pull}[#3341].)
 
 === Enhancements
 

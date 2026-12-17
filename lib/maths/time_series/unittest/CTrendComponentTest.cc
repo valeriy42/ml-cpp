@@ -12,6 +12,9 @@
 #include <core/CJsonStatePersistInserter.h>
 #include <core/CJsonStateRestoreTraverser.h>
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
+#include <core/CMemoryUsage.h>
 #include <core/Constants.h>
 #include <core/CoreTypes.h>
 
@@ -278,6 +281,38 @@ BOOST_AUTO_TEST_CASE(testValueAndVariance) {
         std::fabs(maths::common::CBasicStatistics::mean(normalisedResiduals)) < 0.5);
     BOOST_TEST_REQUIRE(std::fabs(maths::common::CBasicStatistics::variance(normalisedResiduals) -
                                  1.0) < 0.2);
+}
+
+BOOST_AUTO_TEST_CASE(testMemoryUsage) {
+    // The trend regression models and level change models are significant
+    // and so must be counted in the memory used.
+
+    test::CRandomNumbers rng;
+    core_t::TTime start{0};
+    core_t::TTime end{core_t::TTime(86400) * 200};
+    TDoubleVec values;
+    rng.generateNormalSamples(0.0, 1.0, (end - start) / BUCKET_LENGTH, values);
+
+    maths::time_series::CTrendComponent component{0.012};
+    std::size_t initialMemory{component.memoryUsage()};
+    LOG_DEBUG(<< "initial memory = " << initialMemory);
+    BOOST_TEST_REQUIRE(initialMemory > 500);
+
+    for (core_t::TTime time = start; time < end; time += BUCKET_LENGTH) {
+        // Step changes in level train the level change models.
+        double step{time > end / 2 ? 10.0 : 0.0};
+        component.add(time, values[(time - start) / BUCKET_LENGTH] + step);
+        component.propagateForwardsByTime(BUCKET_LENGTH);
+    }
+
+    std::size_t memory{component.memoryUsage()};
+    LOG_DEBUG(<< "memory = " << memory);
+    BOOST_TEST_REQUIRE(memory >= initialMemory);
+
+    core::CMemoryUsage mem;
+    component.debugMemoryUsage(mem.addChild());
+    BOOST_REQUIRE_EQUAL(memory, mem.usage());
+    BOOST_REQUIRE_EQUAL(memory, core::memory::dynamicSize(component));
 }
 
 BOOST_AUTO_TEST_CASE(testDecayRate) {

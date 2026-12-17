@@ -12,6 +12,7 @@
 #ifndef INCLUDED_ml_maths_time_series_CTimeSeriesTestForChange_h
 #define INCLUDED_ml_maths_time_series_CTimeSeriesTestForChange_h
 
+#include <core/CMemoryUsage.h>
 #include <core/CoreTypes.h>
 
 #include <maths/common/CBasicStatistics.h>
@@ -78,6 +79,12 @@ public:
     virtual double value() const = 0;
     virtual std::string print() const = 0;
     virtual std::uint64_t checksum(std::uint64_t seed = 0) const = 0;
+    //! Debug the memory used by this object.
+    virtual void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const;
+    //! Get the memory used by this object.
+    virtual std::size_t memoryUsage() const;
+    //! Get the size of the most derived object, see core::CMemory.
+    virtual std::size_t staticSize() const;
     virtual double predictionVariance() const;
     virtual bool shouldUndo() const;
     virtual void add(core_t::TTime time,
@@ -142,6 +149,9 @@ public:
     std::string print() const override;
     double value() const override { return m_Shift; }
     std::uint64_t checksum(std::uint64_t seed = 0) const override;
+    void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const override;
+    std::size_t memoryUsage() const override;
+    std::size_t staticSize() const override;
 
 private:
     double m_Shift{0.0};
@@ -179,6 +189,7 @@ public:
     std::string print() const override;
     double value() const override { return m_Scale; }
     std::uint64_t checksum(std::uint64_t seed = 0) const override;
+    std::size_t staticSize() const override;
 
 private:
     double m_Scale{1.0};
@@ -211,6 +222,7 @@ public:
     std::string print() const override;
     double value() const override { return static_cast<double>(m_Shift); }
     std::uint64_t checksum(std::uint64_t seed = 0) const override;
+    std::size_t staticSize() const override;
     double predictionVariance() const override;
     bool shouldUndo() const override;
     void add(core_t::TTime time,

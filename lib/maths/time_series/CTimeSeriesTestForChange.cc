@@ -14,6 +14,8 @@
 #include <core/CContainerPrinter.h>
 #include <core/CIEEE754.h>
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 #include <core/CStatePersistInserter.h>
 #include <core/CStateRestoreTraverser.h>
 #include <core/Constants.h>
@@ -133,6 +135,19 @@ CChangePoint::CChangePoint(core_t::TTime time, TFloatMeanAccumulatorVec residual
 
 CChangePoint::~CChangePoint() = default;
 
+void CChangePoint::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CChangePoint");
+    core::memory_debug::dynamicSize("m_Residuals", m_Residuals, mem);
+}
+
+std::size_t CChangePoint::memoryUsage() const {
+    return core::memory::dynamicSize(m_Residuals);
+}
+
+std::size_t CChangePoint::staticSize() const {
+    return sizeof(*this);
+}
+
 std::uint64_t CChangePoint::checksum(std::uint64_t seed) const {
     seed = common::CChecksum::calculate(seed, this->type());
     seed = common::CChecksum::calculate(seed, m_Time);
@@ -210,6 +225,23 @@ std::string CLevelShift::print() const {
     return "level shift by " + core::CStringUtils::typeToString(m_Shift);
 }
 
+void CLevelShift::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CLevelShift");
+    core::memory_debug::dynamicSize("m_Residuals", this->residuals(), mem);
+    core::memory_debug::dynamicSize("m_Values", m_Values, mem);
+    core::memory_debug::dynamicSize("m_Segments", m_Segments, mem);
+    core::memory_debug::dynamicSize("m_Shifts", m_Shifts, mem);
+}
+
+std::size_t CLevelShift::memoryUsage() const {
+    return this->CChangePoint::memoryUsage() + core::memory::dynamicSize(m_Values) +
+           core::memory::dynamicSize(m_Segments) + core::memory::dynamicSize(m_Shifts);
+}
+
+std::size_t CLevelShift::staticSize() const {
+    return sizeof(*this);
+}
+
 std::uint64_t CLevelShift::checksum(std::uint64_t seed) const {
     seed = this->CChangePoint::checksum(seed);
     seed = common::CChecksum::calculate(seed, m_Shift);
@@ -269,6 +301,10 @@ std::string CScale::print() const {
     return "linear scale by " + core::CStringUtils::typeToString(m_Scale);
 }
 
+std::size_t CScale::staticSize() const {
+    return sizeof(*this);
+}
+
 std::uint64_t CScale::checksum(std::uint64_t seed) const {
     seed = this->CChangePoint::checksum(seed);
     seed = common::CChecksum::calculate(seed, m_Scale);
@@ -321,6 +357,10 @@ const std::string& CTimeShift::type() const {
 
 std::string CTimeShift::print() const {
     return "time shift by " + core::CStringUtils::typeToString(m_Shift) + "s";
+}
+
+std::size_t CTimeShift::staticSize() const {
+    return sizeof(*this);
 }
 
 std::uint64_t CTimeShift::checksum(std::uint64_t seed) const {
