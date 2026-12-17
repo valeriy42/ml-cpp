@@ -12,6 +12,8 @@
 #include <core/CJsonStatePersistInserter.h>
 #include <core/CJsonStateRestoreTraverser.h>
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 
 #include <maths/common/CBasicStatistics.h>
 #include <maths/common/CQDigest.h>
@@ -527,6 +529,35 @@ BOOST_AUTO_TEST_CASE(testScale) {
             BOOST_TEST_REQUIRE(totalType2 < maxTotalType2[i]);
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(testMemoryUsage) {
+    // The memory used by a q-digest must be visible to the resource monitor,
+    // be consistent with the debug breakdown and stay bounded by the node
+    // count (less than 3k) no matter how many values are added.
+    CRandomNumbers generator;
+
+    CQDigest qDigest(100u);
+    std::size_t empty{qDigest.memoryUsage()};
+    BOOST_TEST_REQUIRE(empty > 0);
+
+    TDoubleVec samples;
+    generator.generateUniformSamples(0.0, 5000000.0, 20000u, samples);
+    std::size_t maxUsage{empty};
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        qDigest.add(static_cast<std::uint32_t>(std::floor(samples[i])));
+        maxUsage = std::max(maxUsage, qDigest.memoryUsage());
+    }
+
+    LOG_DEBUG(<< "empty = " << empty << ", max = " << maxUsage);
+    BOOST_TEST_REQUIRE(qDigest.memoryUsage() > empty / 2);
+    // 3k nodes each of a few tens of bytes plus descendants storage.
+    BOOST_TEST_REQUIRE(maxUsage < 3 * 100 * 256);
+
+    core::CMemoryUsage mem;
+    qDigest.debugMemoryUsage(mem.addChild());
+    BOOST_REQUIRE_EQUAL(qDigest.memoryUsage(), mem.usage());
+    BOOST_REQUIRE_EQUAL(qDigest.memoryUsage(), core::memory::dynamicSize(qDigest));
 }
 
 BOOST_AUTO_TEST_CASE(testPersist) {

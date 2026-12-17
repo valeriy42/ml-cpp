@@ -12,6 +12,8 @@
 #include <core/CJsonStatePersistInserter.h>
 #include <core/CJsonStateRestoreTraverser.h>
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 #include <core/CStringUtils.h>
 
 #include <maths/common/CBasicStatistics.h>
@@ -621,6 +623,61 @@ BOOST_AUTO_TEST_CASE(testNormalizeScoresOrdering) {
             BOOST_TEST_REQUIRE(normalizedScores[j] - normalizedScores[j - 1] > -0.01);
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(testNormalizerMemoryUsage) {
+    // The maximum score for each scope is held until FORGET_MAX_SCORE_INTERVAL
+    // buckets pass without a new score, so the number of entries is linear in
+    // the number of distinct scopes seen recently. Check this memory is counted
+    // and that it is released once the scopes are forgotten.
+
+    model::CAnomalyDetectorModelConfig config =
+        model::CAnomalyDetectorModelConfig::defaultConfig(3600);
+    model::CAnomalyScore::CNormalizer normalizer(config);
+    normalizer.isForMembersOfPopulation(false);
+
+    TOptionalStr influencerFieldName = "file";
+    TOptionalStr stableFieldValue = "stable";
+
+    std::size_t empty{core::memory::dynamicSize(normalizer)};
+    BOOST_TEST_REQUIRE(empty > 0);
+
+    // New influencer values in every bucket.
+    std::size_t numberBuckets{10};
+    std::size_t valuesPerBucket{2000};
+    std::size_t last{empty};
+    for (std::size_t i = 0; i < numberBuckets; ++i) {
+        for (std::size_t j = 0; j < valuesPerBucket; ++j) {
+            TOptionalStr value{"value_" + std::to_string(i) + "_" + std::to_string(j)};
+            normalizer.updateQuantiles({EMPTY, EMPTY, influencerFieldName, value},
+                                       1.0 + static_cast<double>(j % 7));
+        }
+        normalizer.propagateForwardByTime(1.0);
+        std::size_t current{core::memory::dynamicSize(normalizer)};
+        LOG_DEBUG(<< "bucket " << i << ": memory = " << current);
+        BOOST_TEST_REQUIRE(current > last);
+        last = current;
+    }
+
+    // Each entry holds at least the word, a score and a time.
+    std::size_t perEntry{sizeof(core::CCompressedDictionary<1>::CWord) + 2 * sizeof(double)};
+    BOOST_TEST_REQUIRE(last >= empty + numberBuckets * valuesPerBucket * perEntry);
+
+    core::CMemoryUsage mem;
+    normalizer.debugMemoryUsage(mem.addChild());
+    BOOST_REQUIRE_EQUAL(normalizer.memoryUsage(), mem.usage());
+    BOOST_REQUIRE_EQUAL(normalizer.memoryUsage(), core::memory::dynamicSize(normalizer));
+
+    // Without new scopes the old entries are forgotten.
+    std::size_t peak{last};
+    // The normalizer forgets a maximum score after 50 buckets without a new value.
+    constexpr std::size_t FORGET_MAX_SCORE_INTERVAL{50};
+    for (std::size_t i = 0; i < 2 * FORGET_MAX_SCORE_INTERVAL; ++i) {
+        normalizer.updateQuantiles({EMPTY, EMPTY, influencerFieldName, stableFieldValue}, 1.0);
+        normalizer.propagateForwardByTime(1.0);
+    }
+    LOG_DEBUG(<< "after forgetting: memory = " << core::memory::dynamicSize(normalizer));
+    BOOST_TEST_REQUIRE(core::memory::dynamicSize(normalizer) < peak / 2);
 }
 
 BOOST_AUTO_TEST_CASE(testNormalizerGetMaxScore) {

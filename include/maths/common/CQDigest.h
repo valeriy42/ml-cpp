@@ -12,6 +12,7 @@
 #ifndef INCLUDED_ml_maths_common_CQDigest_h
 #define INCLUDED_ml_maths_common_CQDigest_h
 
+#include <core/CMemoryUsage.h>
 #include <core/CNonCopyable.h>
 
 #include <maths/common/ImportExport.h>
@@ -196,6 +197,12 @@ public:
     //! Get a checksum of this object.
     std::uint64_t checksum(std::uint64_t seed) const;
 
+    //! Debug the memory used by this object.
+    void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const;
+
+    //! Get the memory used by this object.
+    std::size_t memoryUsage() const;
+
     //! \name Test Methods
     //@{
     //! Check the digest invariants.
@@ -356,6 +363,12 @@ private:
         //! Take the descendants of \p node.
         bool takeDescendants(CNode& node);
 
+        //! Debug the memory used by this object.
+        void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const;
+
+        //! Get the memory used by this object.
+        std::size_t memoryUsage() const;
+
     private:
         //! The immediate ancestor of this node in the q-digest.
         CNode* m_Ancestor;
@@ -386,6 +399,12 @@ private:
 
         //! Recycle \p node.
         void release(CNode& node);
+
+        //! Debug the memory used by this object.
+        void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const;
+
+        //! Get the memory used by this object.
+        std::size_t memoryUsage() const;
 
     private:
         using TNodePtrVecVec = std::vector<TNodePtrVec>;

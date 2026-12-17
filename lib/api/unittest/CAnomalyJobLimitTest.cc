@@ -490,4 +490,71 @@ BOOST_AUTO_TEST_CASE(testModelledEntityCountForFixedMemoryLimit) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(testNormalizerMemoryIsRefreshedEachBucket) {
+    // Every bucket contains new values of an influencer. The normalizer holds
+    // a maximum score for each of them for several buckets, so its memory grows
+    // with the number of distinct recent influencer values. This must be visible
+    // to the resource monitor during normal processing (with no forced refresh)
+    // so that the memory limit is enforced before the process uses far more
+    // memory than the limit.
+
+    constexpr core_t::TTime BUCKET_LENGTH{3600};
+    constexpr std::size_t NUMBER_PARTITIONS{1000};
+    constexpr std::size_t NUMBER_BUCKETS{40};
+
+    model::CLimits limits;
+    limits.resourceMonitor().memoryLimit(1024);
+
+    api::CAnomalyJobConfig jobConfig =
+        CTestAnomalyJob::makeSimpleJobConfig("count", "", "", "", "host", {"file"});
+    model::CAnomalyDetectorModelConfig modelConfig =
+        model::CAnomalyDetectorModelConfig::defaultConfig(BUCKET_LENGTH);
+
+    std::stringstream outputStrm;
+    core::CJsonOutputStreamWrapper wrappedOutputStream(outputStrm);
+    CTestAnomalyJob job("job", limits, jobConfig, modelConfig, wrappedOutputStream);
+
+    test::CRandomNumbers rng;
+    std::vector<double> u01;
+    std::size_t numberFiles{0};
+    CTestAnomalyJob::TStrStrUMap dataRows;
+    core_t::TTime startTime{1495110323};
+    for (std::size_t bucket = 0; bucket < NUMBER_BUCKETS; ++bucket) {
+        core_t::TTime bucketStart{startTime + static_cast<core_t::TTime>(bucket) * BUCKET_LENGTH};
+        for (std::size_t event = 0; event < 2; ++event) {
+            for (std::size_t host = 0; host < NUMBER_PARTITIONS; ++host) {
+                // Vary the counts so that the results are not all certain and
+                // so have influencers.
+                rng.generateUniformSamples(0.0, 1.0, 1, u01);
+                if (event > 0 && u01[0] < 0.7) {
+                    continue;
+                }
+                dataRows["time"] = core::CStringUtils::typeToString(
+                    bucketStart + static_cast<core_t::TTime>(host));
+                dataRows["host"] = "host_" + std::to_string(host);
+                dataRows["file"] = "file_" + std::to_string(numberFiles++);
+                BOOST_TEST_REQUIRE(job.handleRecord(dataRows));
+            }
+        }
+    }
+
+    std::size_t normalizerMemory{job.mutableNormalizer().memoryUsage()};
+    std::size_t reported{limits.resourceMonitor().totalMemory()};
+    LOG_DEBUG(<< "normalizer memory = " << normalizerMemory
+              << ", reported total memory = " << reported);
+
+    // The maximum scores for the recent influencer values are the bulk of this.
+    BOOST_TEST_REQUIRE(normalizerMemory > core::constants::BYTES_IN_MEGABYTES);
+
+    // The resource monitor must already include the current normalizer memory
+    // without any forced refresh of its resources. Refreshing everything may
+    // change the memory for other components a little, but if the normalizer
+    // was not refreshed during processing it would add all of its memory here.
+    limits.resourceMonitor().forceRefreshAll();
+    std::size_t refreshed{limits.resourceMonitor().totalMemory()};
+    LOG_DEBUG(<< "refreshed total memory = " << refreshed);
+    BOOST_TEST_REQUIRE(refreshed >= reported);
+    BOOST_TEST_REQUIRE(refreshed - reported < normalizerMemory / 10);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

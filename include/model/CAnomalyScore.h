@@ -13,6 +13,7 @@
 #define INCLUDED_ml_model_CAnomalyScore_h
 
 #include <core/CCompressedDictionary.h>
+#include <core/CMemoryUsage.h>
 #include <core/CoreTypes.h>
 
 #include <maths/common/CBasicStatistics.h>
@@ -185,6 +186,12 @@ public:
         //! Get a checksum of the object.
         std::uint64_t checksum() const;
 
+        //! Debug the memory used by this object.
+        void debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const;
+
+        //! Get the memory used by this object.
+        std::size_t memoryUsage() const;
+
     private:
         using TDoubleDoublePr = std::pair<double, double>;
         using TDoubleDoublePrVec = std::vector<TDoubleDoublePr>;
@@ -212,6 +219,9 @@ public:
 
             //! Get a checksum of the object.
             std::uint64_t checksum() const;
+
+            //! See core::CMemory.
+            static constexpr bool dynamicSizeAlwaysZero() { return true; }
 
         private:
             TMaxValueAccumulator m_Score;

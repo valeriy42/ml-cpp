@@ -33,6 +33,9 @@
 === Bug Fixes
 
 * Report RSS in bytes instead of pages. (See {ml-pull}[#2917].)
+* Count the normalizer state in the anomaly detection model memory. Jobs with high-cardinality
+  influencers can now report higher model memory and reach the memory limit sooner after upgrade.
+  (See {ml-pull}[#3341].)
 
 === Enhancements
 

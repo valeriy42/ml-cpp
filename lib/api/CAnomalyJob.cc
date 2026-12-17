@@ -241,8 +241,10 @@ void CAnomalyJob::finalise() {
 
 bool CAnomalyJob::initNormalizer(const std::string& quantilesStateFile) {
     std::ifstream inputStream(quantilesStateFile.c_str());
-    return m_Normalizer.fromJsonStream(inputStream) ==
-           model::CHierarchicalResultsNormalizer::E_Ok;
+    bool restored{m_Normalizer.fromJsonStream(inputStream) ==
+                  model::CHierarchicalResultsNormalizer::E_Ok};
+    m_Limits.resourceMonitor().refresh(m_Normalizer);
+    return restored;
 }
 
 std::uint64_t CAnomalyJob::numRecordsHandled() const {
@@ -1468,6 +1470,11 @@ void CAnomalyJob::updateNormalizerAndNormalizeResults(bool isInterim,
         m_Normalizer.setJob(model::CHierarchicalResultsNormalizer::E_UpdateQuantiles);
         results.bottomUpBreadthFirst(m_Normalizer);
         results.pivotsBottomUpBreadthFirst(m_Normalizer);
+
+        // The normalizer holds state for every recently scored partition, person
+        // and influencer value. This is the only place it changes while the job
+        // is running, so refresh the memory the resource monitor counts for it.
+        m_Limits.resourceMonitor().refresh(m_Normalizer);
     }
 
     m_Normalizer.setJob(model::CHierarchicalResultsNormalizer::E_NormalizeScores);

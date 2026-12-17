@@ -12,6 +12,8 @@
 #include <maths/common/CQDigest.h>
 
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 #include <core/CStatePersistInserter.h>
 #include <core/CStateRestoreTraverser.h>
 #include <core/RestoreMacros.h>
@@ -419,6 +421,17 @@ std::uint64_t CQDigest::checksum(std::uint64_t seed) const {
     TUInt32UInt64PrVec summary;
     this->summary(summary);
     return CChecksum::calculate(seed, summary);
+}
+
+void CQDigest::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CQDigest");
+    // The nodes of the tree are all stored in the node allocator's blocks, so
+    // m_Root and the ancestor/descendant pointers need no separate accounting.
+    core::memory_debug::dynamicSize("m_NodeAllocator", m_NodeAllocator, mem);
+}
+
+std::size_t CQDigest::memoryUsage() const {
+    return core::memory::dynamicSize(m_NodeAllocator);
 }
 
 bool CQDigest::checkInvariants() const {
@@ -885,6 +898,15 @@ bool CQDigest::CNode::operator==(const CNode& node) const {
     return m_Min == node.m_Min && m_Max == node.m_Max;
 }
 
+void CQDigest::CNode::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CQDigest::CNode");
+    core::memory_debug::dynamicSize("m_Descendants", m_Descendants, mem);
+}
+
+std::size_t CQDigest::CNode::memoryUsage() const {
+    return core::memory::dynamicSize(m_Descendants);
+}
+
 std::size_t CQDigest::CNode::numberDescendants() const {
     return m_Descendants.size();
 }
@@ -1065,6 +1087,16 @@ void CQDigest::CNodeAllocator::release(CNode& node) {
             m_Nodes.erase(nodeItr);
         }
     }
+}
+
+void CQDigest::CNodeAllocator::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CQDigest::CNodeAllocator");
+    core::memory_debug::dynamicSize("m_Nodes", m_Nodes, mem);
+    core::memory_debug::dynamicSize("m_FreeNodes", m_FreeNodes, mem);
+}
+
+std::size_t CQDigest::CNodeAllocator::memoryUsage() const {
+    return core::memory::dynamicSize(m_Nodes) + core::memory::dynamicSize(m_FreeNodes);
 }
 
 std::size_t CQDigest::CNodeAllocator::findBlock(const CNode& node) const {

@@ -16,6 +16,8 @@
 #include <core/CJsonStatePersistInserter.h>
 #include <core/CJsonStateRestoreTraverser.h>
 #include <core/CLogger.h>
+#include <core/CMemoryDef.h>
+#include <core/CMemoryDefStd.h>
 #include <core/CPersistUtils.h>
 #include <core/Constants.h>
 #include <core/RestoreMacros.h>
@@ -835,6 +837,29 @@ bool CAnomalyScore::CNormalizer::acceptRestoreTraverser(core::CStateRestoreTrave
     } while (traverser.next());
 
     return true;
+}
+
+void CAnomalyScore::CNormalizer::debugMemoryUsage(const core::CMemoryUsage::TMemoryUsagePtr& mem) const {
+    mem->setName("CAnomalyScore::CNormalizer");
+    core::memory_debug::dynamicSize("m_NormalizedScoreKnotPoints",
+                                    m_NormalizedScoreKnotPoints, mem);
+    core::memory_debug::dynamicSize("m_Dictionary", m_Dictionary, mem);
+    core::memory_debug::dynamicSize("m_MaxScores", m_MaxScores, mem);
+    core::memory_debug::dynamicSize("m_RawScoreQuantileSummary",
+                                    m_RawScoreQuantileSummary, mem);
+    core::memory_debug::dynamicSize("m_RawScoreHighQuantileSummary",
+                                    m_RawScoreHighQuantileSummary, mem);
+}
+
+std::size_t CAnomalyScore::CNormalizer::memoryUsage() const {
+    // The maximum score map has an entry for every partition, person and
+    // influencer value which has been scored in the last FORGET_MAX_SCORE_INTERVAL
+    // buckets so it can be by far the largest member.
+    return core::memory::dynamicSize(m_NormalizedScoreKnotPoints) +
+           core::memory::dynamicSize(m_Dictionary) +
+           core::memory::dynamicSize(m_MaxScores) +
+           core::memory::dynamicSize(m_RawScoreQuantileSummary) +
+           core::memory::dynamicSize(m_RawScoreHighQuantileSummary);
 }
 
 std::uint64_t CAnomalyScore::CNormalizer::checksum() const {
