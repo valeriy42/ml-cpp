@@ -155,6 +155,29 @@ BOOST_AUTO_TEST_CASE(testEstimateNonlinear) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(testMaximumExtrapolation) {
+    // The estimator should only extrapolate a limited distance beyond the
+    // last value it has seen, which depends on the range of values it has
+    // seen for each predictor. In particular, with people between 100 and
+    // 200 it should not extrapolate to 500 people.
+    CMemoryUsageEstimator estimator;
+
+    for (std::size_t i = 0; i < 6; ++i) {
+        std::size_t people{100 + 20 * i};
+        std::size_t attributes{10 + 2 * ((i * 5) % 6)};
+        addValue(estimator, 54 * people + 556 * attributes, people, attributes);
+    }
+
+    // Within the range of the data.
+    BOOST_TEST_REQUIRE(estimate(estimator, 200, 20).has_value());
+    // The last value is 200 people so this is 100 people past the
+    // end of the range, which is less than twice the range.
+    BOOST_TEST_REQUIRE(estimate(estimator, 300, 20).has_value());
+    // This is 300 people past the end of the range, which is more
+    // than twice the range of 100 people.
+    BOOST_TEST_REQUIRE(!estimate(estimator, 500, 20));
+}
+
 BOOST_AUTO_TEST_CASE(testPersist) {
     CMemoryUsageEstimator origEstimator;
     {

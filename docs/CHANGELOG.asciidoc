@@ -33,6 +33,8 @@
 === Bug Fixes
 
 * Report RSS in bytes instead of pages. (See {ml-pull}[#2917].)
+* Fix two anomaly detection memory accounting errors: the memory usage estimator limited extrapolation
+  using the wrong minimum and the dynamic string id registry counted its ids twice. (See {ml-pull}[#3341].)
 
 === Enhancements
 

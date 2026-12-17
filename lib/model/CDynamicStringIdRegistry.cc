@@ -228,8 +228,7 @@ void CDynamicStringIdRegistry::debugMemoryUsage(const core::CMemoryUsage::TMemor
 }
 
 std::size_t CDynamicStringIdRegistry::memoryUsage() const {
-    std::size_t mem = core::memory::dynamicSize(m_Uids);
-    mem += core::memory::dynamicSize(m_NameType);
+    std::size_t mem = core::memory::dynamicSize(m_NameType);
     mem += core::memory::dynamicSize(m_Uids);
     mem += core::memory::dynamicSize(m_Names);
     mem += core::memory::dynamicSize(m_FreeUids);

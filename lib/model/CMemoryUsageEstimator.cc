@@ -153,7 +153,7 @@ std::size_t CMemoryUsageEstimator::maximumExtrapolation(EComponent component) co
     std::size_t min = std::numeric_limits<std::size_t>::max();
     std::size_t max = std::numeric_limits<std::size_t>::lowest();
     for (std::size_t i = 0; i < m_Values.size(); ++i) {
-        min = std::max(min, m_Values[i].first[component]);
+        min = std::min(min, m_Values[i].first[component]);
         max = std::max(max, m_Values[i].first[component]);
     }
     return 2 * (max - min);

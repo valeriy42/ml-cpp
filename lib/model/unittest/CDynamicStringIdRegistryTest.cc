@@ -12,6 +12,7 @@
 #include <core/CJsonStatePersistInserter.h>
 #include <core/CJsonStateRestoreTraverser.h>
 #include <core/CLogger.h>
+#include <core/CMemoryUsage.h>
 #include <core/CSmallVector.h>
 
 #include <model/CDynamicStringIdRegistry.h>
@@ -72,6 +73,24 @@ BOOST_AUTO_TEST_CASE(testAddName) {
     BOOST_TEST_REQUIRE(registry.isIdActive(0));
     BOOST_TEST_REQUIRE(registry.isIdActive(1));
     BOOST_TEST_REQUIRE(registry.isIdActive(2));
+}
+
+BOOST_AUTO_TEST_CASE(testMemoryUsage) {
+    CResourceMonitor resourceMonitor;
+    CDynamicStringIdRegistry registry("person", counter_t::E_TSADNumberNewPeople,
+                                      counter_t::E_TSADNumberNewPeopleNotAllowed,
+                                      counter_t::E_TSADNumberNewPeopleRecycled);
+
+    bool personAdded = false;
+    for (std::size_t i = 0; i < 100; ++i) {
+        registry.addName("person_" + std::to_string(i), 100, resourceMonitor, personAdded);
+    }
+
+    // Each member must be counted once.
+    core::CMemoryUsage mem;
+    registry.debugMemoryUsage(mem.addChild());
+    BOOST_TEST_REQUIRE(registry.memoryUsage() > 0);
+    BOOST_REQUIRE_EQUAL(registry.memoryUsage(), mem.usage());
 }
 
 BOOST_AUTO_TEST_CASE(testPersist) {
